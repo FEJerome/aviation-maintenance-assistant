@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.Locale;
 
 @Component
 @ConfigurationProperties(prefix = "rate-limit.chat")
@@ -20,7 +21,7 @@ public class RateLimitProperties {
         if (capacity <= 0) {
             throw new IllegalArgumentException("Rate-limit capacity must be positive");
         }
-        Duration period = Duration.parse("PT" + refillPeriod.toUpperCase());
+        Duration period = Duration.parse("PT" + refillPeriod.toUpperCase(Locale.ROOT));
         if (period.isZero() || period.isNegative()) {
             throw new IllegalArgumentException("Rate-limit refill period must be positive");
         }
