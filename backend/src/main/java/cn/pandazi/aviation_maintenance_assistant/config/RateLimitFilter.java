@@ -20,6 +20,7 @@ import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -85,7 +86,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private Duration parsePeriod() {
-        return Duration.parse("PT" + properties.getRefillPeriod().toUpperCase());
+        return Duration.parse("PT" + properties.getRefillPeriod().toUpperCase(Locale.ROOT));
     }
 
     private String resolveClientIp(HttpServletRequest request) {

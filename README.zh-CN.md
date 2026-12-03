@@ -150,7 +150,8 @@ cd aviation-maintenance-assistant
 
 # 2. 配置环境变量
 cp .env.example .env
-# 编辑 .env，填入你的 DEEPSEEK_API_KEY
+# 编辑 .env，填入通用三件套：AMA_LLM_BASE_URL、AMA_LLM_API_KEY、AMA_LLM_MODEL
+# （仅设 DEEPSEEK_API_KEY 仍可作为 cloud 模式下的旧版迁移捷径）
 
 # 3. 一键启动（前端 + 后端 + ChromaDB）
 docker compose up -d
@@ -168,9 +169,15 @@ docker run -d --name chromadb -p 8000:8000 \
   -v ./backend/chroma-data:/chroma/chroma \
   chromadb/chroma:0.5.5
 
-# 2. 启动后端（⚠️ 必须从 backend/ 目录内启动）
+# 2. 启动后端
+# 说明：AMA_DATA_PATH 默认 ./data，相对后端进程工作目录，因此从 backend/
+# 内启动可让默认语料目录指向 backend/data/；从其他目录启动时请显式设置
+# AMA_DATA_PATH。
 cd backend
-export DEEPSEEK_API_KEY="sk-xxxxxxxx"
+export AMA_LLM_BASE_URL="https://api.deepseek.com/v1"
+export AMA_LLM_API_KEY="sk-xxxxxxxx"
+export AMA_LLM_MODEL="deepseek-flash"
+# 旧版捷径：cloud 模式下仅设 DEEPSEEK_API_KEY 仍然可用。
 ./mvnw spring-boot:run
 
 # 3. 启动前端
@@ -281,6 +288,7 @@ curl -X POST http://localhost:8080/api/admin/ingest
 
 ## 📖 相关文档
 
+- [文档索引](docs/README.md) — 现行契约文档与历史设计快照的区分索引
 - [API 文档](docs/API.md) — 后端接口请求/响应示例
 - [架构说明](docs/ARCHITECTURE.md) — 模块职责与数据流详解
 - [配置](docs/CONFIGURATION.zh-CN.md) — OpenAI 兼容 BYOK、ChromaDB、local-only 与限流

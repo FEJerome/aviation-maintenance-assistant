@@ -150,7 +150,8 @@ cd aviation-maintenance-assistant
 
 # 2. Configure environment variables
 cp .env.example .env
-# Edit .env and fill in your DEEPSEEK_API_KEY
+# Edit .env and set the generic trio: AMA_LLM_BASE_URL, AMA_LLM_API_KEY, AMA_LLM_MODEL
+# (DEEPSEEK_API_KEY alone remains supported as a legacy cloud-mode shortcut)
 
 # 3. Start everything (frontend + backend + ChromaDB)
 docker compose up -d
@@ -168,9 +169,15 @@ docker run -d --name chromadb -p 8000:8000 \
   -v ./backend/chroma-data:/chroma/chroma \
   chromadb/chroma:0.5.5
 
-# 2. Start the backend (⚠️ must run from inside backend/)
+# 2. Start the backend
+# Note: AMA_DATA_PATH defaults to ./data relative to the backend process working
+# directory, so starting from backend/ keeps the corpus pointing at backend/data/;
+# set AMA_DATA_PATH explicitly when starting from another directory.
 cd backend
-export DEEPSEEK_API_KEY="sk-xxxxxxxx"
+export AMA_LLM_BASE_URL="https://api.deepseek.com/v1"
+export AMA_LLM_API_KEY="sk-xxxxxxxx"
+export AMA_LLM_MODEL="deepseek-flash"
+# Legacy shortcut: DEEPSEEK_API_KEY alone still works in cloud mode.
 ./mvnw spring-boot:run
 
 # 3. Start the frontend
@@ -281,6 +288,7 @@ A deterministic golden-set harness regression-checks the reference implementatio
 
 ## 📖 Documentation
 
+- [Docs index](docs/README.md) — current contractual docs vs historical design snapshots
 - [API Reference](docs/API.md) — request/response examples
 - [Architecture](docs/ARCHITECTURE.md) — module responsibilities and data flow
 - [Configuration](docs/CONFIGURATION.md) — OpenAI-compatible BYOK, ChromaDB, local-only mode, and rate limiting

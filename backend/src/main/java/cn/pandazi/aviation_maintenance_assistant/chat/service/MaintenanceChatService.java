@@ -13,6 +13,7 @@ import cn.pandazi.aviation_maintenance_assistant.validation.dto.ValidationResult
 import cn.pandazi.aviation_maintenance_assistant.validation.service.AircraftValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 @Service
 public class MaintenanceChatService {
@@ -30,14 +32,26 @@ public class MaintenanceChatService {
     private final AircraftValidationService validationService;
     private final ChatSessionStore sessionStore;
     private final GroundedChatService groundedChatService;
+    private final Supplier<String> traceIds;
 
+    @Autowired
     public MaintenanceChatService(
             AircraftValidationService validationService,
             ChatSessionStore sessionStore,
             GroundedChatService groundedChatService) {
+        this(validationService, sessionStore, groundedChatService,
+                () -> UUID.randomUUID().toString());
+    }
+
+    MaintenanceChatService(
+            AircraftValidationService validationService,
+            ChatSessionStore sessionStore,
+            GroundedChatService groundedChatService,
+            Supplier<String> traceIds) {
         this.validationService = validationService;
         this.sessionStore = sessionStore;
         this.groundedChatService = groundedChatService;
+        this.traceIds = traceIds;
     }
 
     public ChatResponse process(String conversationId, String message) {
@@ -49,7 +63,7 @@ public class MaintenanceChatService {
      * contract stays unchanged; the MCP tool consumes the excerpts as citation evidence.
      */
     public ProcessedAnswer processWithExcerpts(String conversationId, String message) {
-        Prepared prepared = prepare(conversationId, message);
+        Prepared prepared = prepare(conversationId, message, traceIds.get());
         if (prepared.shortcut() != null) {
             return new ProcessedAnswer(prepared.shortcut(), List.of());
         }
@@ -59,11 +73,14 @@ public class MaintenanceChatService {
     }
 
     public void processStream(String conversationId, String message, SseEmitter emitter) {
+        // Generated before prepare so that a prepare-phase failure reports the same
+        // traceId that prepare used internally instead of an unrelated random one.
+        String traceId = traceIds.get();
         Prepared prepared;
         try {
-            prepared = prepare(conversationId, message);
+            prepared = prepare(conversationId, message, traceId);
         } catch (RuntimeException exception) {
-            emitError(exception, conversationId, UUID.randomUUID().toString(), emitter);
+            emitError(exception, conversationId, traceId, emitter);
             return;
         }
 
@@ -110,11 +127,10 @@ public class MaintenanceChatService {
         }
     }
 
-    private Prepared prepare(String conversationId, String message) {
+    private Prepared prepare(String conversationId, String message, String traceId) {
         String effectiveConversationId = conversationId == null || conversationId.isBlank()
                 ? UUID.randomUUID().toString()
                 : conversationId;
-        String traceId = UUID.randomUUID().toString();
 
         if (!TopicClassifier.needsAircraftInfo(message)) {
             return grounded(effectiveConversationId, traceId, message);

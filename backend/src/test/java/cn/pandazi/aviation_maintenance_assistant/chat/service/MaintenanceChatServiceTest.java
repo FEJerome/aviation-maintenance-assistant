@@ -4,6 +4,7 @@ import cn.pandazi.aviation_maintenance_assistant.chat.dto.ChatResponse;
 import cn.pandazi.aviation_maintenance_assistant.chat.session.ChatSessionStore;
 import cn.pandazi.aviation_maintenance_assistant.rag.RetrievedExcerpt;
 import cn.pandazi.aviation_maintenance_assistant.validation.service.AircraftValidationService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -130,6 +131,34 @@ class MaintenanceChatServiceTest {
 
         assertThat(answer.response().outcome()).isEqualTo(ChatResponse.Outcome.CLARIFICATION_REQUIRED);
         assertThat(answer.excerpts()).isEmpty();
+    }
+
+    @Test
+    void prepareFailureReportsThePrepareTraceIdWithoutInternalDetails() throws Exception {
+        AircraftValidationService failingValidation = mock(AircraftValidationService.class);
+        when(failingValidation.validate(any(), any()))
+                .thenThrow(new RuntimeException("sensitive internal detail"));
+        MaintenanceChatService failingService = new MaintenanceChatService(
+                failingValidation, sessions, grounded, () -> "prepare-trace-id");
+        SseEmitter emitter = mock(SseEmitter.class);
+
+        failingService.processStream("conversation", "CTLS Rotax 912 engine oil pressure", emitter);
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> events =
+                ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(emitter).send(events.capture());
+        ObjectMapper mapper = new ObjectMapper();
+        StringBuilder json = new StringBuilder();
+        for (var part : events.getValue().build()) {
+            Object data = part.getData();
+            json.append(data instanceof String text ? text : mapper.writeValueAsString(data));
+        }
+        assertThat(json.toString())
+                .contains("\"code\":\"INTERNAL_ERROR\"")
+                .contains("\"message\":\"The request could not be completed.\"")
+                .contains("\"traceId\":\"prepare-trace-id\"")
+                .doesNotContain("sensitive internal detail");
+        verifyNoInteractions(grounded);
     }
 
     private GroundedChatService.GroundedResult result() {
